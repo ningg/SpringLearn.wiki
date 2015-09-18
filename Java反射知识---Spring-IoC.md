@@ -195,19 +195,19 @@ JVM装载类时使用“全盘负责委托机制”，“全盘负责”是指�
 
 在Java中，ClassLoader是一个抽象类，位于java.lang包中。下面对该类的一些重要接口方法进行介绍： 
   
-####Class loadClass(String name)
+#####Class loadClass(String name)
 
 name参数指定类装载器需要装载类的名字，必须使用全限定类名，如`top.ningg.spring.ioc.Car`。该方法有一个重载方法`loadClass(String name ,boolean resolve)`，`resolve`参数告诉类装载器是否需要解析该类。在初始化类之前，应考虑进行类解析的工作，但并不是所有的类都需要解析，如果JVM只需要知道该类是否存在或找出该类的超类，那么就不需要进行解析。 
 
-####Class defineClass(String name, byte[] b, int off, int len)
+#####Class defineClass(String name, byte[] b, int off, int len)
 
 将类文件的字节数组转换成JVM内部的java.lang.Class对象。字节数组可以从本地文件系统、远程网络获取。name为字节数组对应的全限定类名。 
 
-####Class findSystemClass(String name)
+#####Class findSystemClass(String name)
 
 从本地文件系统载入Class文件，如果本地文件系统不存在该Class文件，将抛出ClassNotFoundException异常。该方法是JVM默认使用的装载机制。 
 
-####Class findLoadedClass(String name)
+#####Class findLoadedClass(String name)
 
 调用该方法来查看ClassLoader是否已装入某个类。如果已装入，那么返回java.lang.Class对象，否则返回null。如果强行装载已存在的类，将会抛出链接错误。 
 
@@ -221,5 +221,92 @@ name参数指定类装载器需要装载类的名字，必须使用全限定类�
 
 每一个类在JVM中都拥有一个对应的java.lang.Class对象，它提供了类结构信息的描述。数组、枚举、注解以及基本Java类型（如int、double等），甚至void都拥有对应的Class对象。Class没有public的构造方法。Class对象是在装载类时由JVM通过调用类装载器中的defineClass()方法自动构造的。
 
+#Java反射机制 
+
+反射机制，可以从Class对象中获取构造函数、成员变量、方法类等类元素的反射对象，并以编程的方式通过这些反射对象对目标类对象进行操作。这些反射对象类在java.reflect包中定义，下面是最主要的三个反射类：
+ 
+* Constructor：类的构造函数反射类，通过 `Class#getConstructors()` 方法可以获得类的所有构造函数反射对象数组。在JDK5.0中，还可以通过 `getConstructor(Class... parameterTypes)` 获取拥有特定入参的构造函数反射对象。Constructor的一个主要方法是 `newInstance(Object[] initargs)` ，通过该方法可以创建一个对象类的实例，相当于new关键字。在JDK5.0中该方法演化为更为灵活的形式：`newInstance (Object... initargs)` 。
+
+> 补充说明：`getDeclaredConstructor`会遍历所有构造方法，而 `getConstructor` 只遍历public的构造方法。但，`getDeclaredConstructor`会checkAccess，常规调用，仍无法获取private的构造方法。
+
+* Method：类方法的反射类，通过 `Class#getDeclaredMethods()`方法可以获取类的所有方法反射类对象数组`Method[]`。在JDK5.0中可以通过`getDeclaredMethod(String name, Class... parameterTypes)`获取特定签名的方法，name为方法名；`Class...`为方法入参类型列表。Method最主要的方法是`invoke(Object obj, Object[] args)`，obj表示操作的目标对象；args为方法入参，前述代码演示了这个反射类的使用方法。在JDK 5.0中，该方法的形式调整为`invoke(Object obj, Object... args)`。此外，Method还有很多用于获取类方法更多信息的方法：
+   
+   1. `Class getReturnType()`：获取方法的返回值类型； 
+   1. `Class[] getParameterTypes()`：获取方法的入参类型数组； 
+   1. `Class[] getExceptionTypes()`：获取方法的异常类型数组； 
+   1. `Annotation[][] getParameterAnnotations()`：获取方法的注解信息，JDK 5.0中的新方法；
+
+* Field：类的成员变量的反射类，通过`Class#getDeclaredFields()`方法可以获取类的成员变量反射对象数组，通过`Class#getDeclaredField(String name)`则可获取某个特定名称的成员变量反射对象。Field类最主要的方法是`set(Object obj, Object value)`，obj表示操作的目标对象，通过value为目标对象的成员变量设置值。如果成员变量为基础类型，用户可以使用Field类中提供的带类型名的值设置方法，如`setBoolean(Object obj, boolean value)`、 `setInt(Object obj, int value)`等。
+
+此外，Java还为包提供了Package反射类，在JDK 5.0中还为注解提供了AnnotatedElement反射类。总之，Java的反射体系保证了可以通过程序化的方式访问目标类中所有的元素，对于private或protected的成员变量和方法，只要JVM的安全机制允许（`setAccessible(true)`），也可以通过反射进行调用，请看下面的例子： 
+
+````java
+package top.ningg.spring.ioc;
+
+/**
+ * Created by guoning on 15/9/19.
+ */
+public class PrivateCar {
+
+    // private 属性: 传统类实例调用方式,只能在当前类内部使用
+    private String brand;
+
+    // protected 方法: 传统类实例调用方式, 只能在子类和当前包内调用
+    protected void introduce(){
+        System.out.println(String.format("brand:%s", brand));
+    }
+
+}
+````
+
+通过类实例变量无法在外部访问私有变量、调用私有方法的，但通过反射机制却可以绕过这个限制： 
+
+````java
+package top.ningg.spring.ioc;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+
+/**
+ * Created by guoning on 15/9/19.
+ */
+public class PrivateCarOfReflect {
+
+    public static void main(String[] args) throws NoSuchMethodException, IllegalAccessException, InstantiationException, NoSuchFieldException,
+            InvocationTargetException, ClassNotFoundException {
+        PrivateCar privateCar = privateCarOfReflect();
+    }
+
+    static PrivateCar privateCarOfReflect() throws ClassNotFoundException, NoSuchMethodException, IllegalAccessException, InvocationTargetException,
+            InstantiationException, NoSuchFieldException {
+        // 1. 获取类加载器
+        ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
+        Class clazz = classLoader.loadClass("top.ningg.spring.ioc.PrivateCar");
+
+        // 2. 反射获取构造方法, 创建对象
+        Constructor constructor = clazz.getConstructor((Class[]) null);
+        PrivateCar privateCar = (PrivateCar) constructor.newInstance();
+
+        // 3. 反射获取private属性
+        Field brand = clazz.getDeclaredField("brand");
+        brand.setAccessible(true);
+        brand.set(privateCar, "new Brand");
+
+        // 4. 反射获取protected方法
+        Method introduce = clazz.getDeclaredMethod("introduce");
+        introduce.setAccessible(true);
+        introduce.invoke(privateCar);
+
+        return privateCar;
+    }
+}
+````
+
+运行结果：
+
+> brand:new Brand
 
 
+在访问private、protected成员变量和方法时必须通过setAccessible(boolean access)方法取消Java语言检查，否则将抛出IllegalAccessException。如果JVM的安全管理器设置了相应的安全机制，调用该方法将抛出SecurityException。 
