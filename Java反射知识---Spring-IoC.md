@@ -119,9 +119,17 @@ public class CarOfReflect {
 
 这说明我们完全可以通过编程方式调用Class的各项功能，这和直接通过构造函数和方法调用类功能的效果是一致的，只不过前者是间接调用，后者是直接调用罢了。 
 
-在ReflectTest中，使用了几个重要的反射类，分别是ClassLoader、Class、Constructor和Method，通过这些反射类就可以间接调用目标Class的各项功能了。在①处，我们获取当前线程的ClassLoader，然后通过指定的全限定类“com.baobaotao.beans.Car”装载Car类对应的反射实例。在②处，我们通过Car的反射类对象获取Car的构造函数对象cons，通过构造函数对象的newInstrance()方法实例化Car对象，其效果等同于new Car()。在③处，我们又通过Car的反射类对象的getMethod（String methodName,Class paramClass）获取属性的Setter方法对象，第一个参数是目标Class的方法名；第二个参数是方法入参的对象类型。获取方法反射对象后，即可通过invoke（Object obj,Object param）方法调用目标类的方法，该方法的第一个参数是操作的目标类对象实例；第二个参数是目标方法的入参。 
+在ReflectTest中，使用了几个重要的反射类，分别是`ClassLoader`、`Class`、`Constructor`和`Method`，通过这些反射类就可以间接调用目标Class的各项功能了。
 
-在代码清单3 10中，粗体所示部分的信息即是通过反射方法操控目标类的元信息，如果我们将这些信息以一个配置文件的方式提供，就可以使用Java语言的反射功能编写一段通用的代码对类似于Car的类进行实例化及功能调用操作了。
+* 在①处，我们获取当前线程的`ClassLoader`，然后通过指定的全限定类`“top.ningg.spring.ioc.Car”`装载Car类对应的反射实例。
+* 在②处，我们通过Car的反射类对象获取Car的构造函数对象`constructor`，通过构造函数对象的`newInstrance()`方法实例化Car对象，其效果等同于`new Car()`。
+* 在③处，我们又通过Car的反射类对象的`getMethod（String methodName,Class paramClass）`获取属性的Setter方法对象，第一个参数是目标Class的方法名；第二个参数是方法入参的对象类型。
+* 获取方法反射对象后，即可通过`invoke（Object obj,Object param）`方法调用目标类的方法，该方法的第一个参数是操作的目标类对象实例；第二个参数是目标方法的入参。 
+
+在`CarOfReflect`代码中，粗体所示部分的信息即是通过反射方法操控目标类的元信息，如果我们将这些信息以一个配置文件的方式提供，就可以使用Java语言的反射功能编写一段通用的代码对类似于Car的类进行实例化及功能调用操作了。
+
+
+
 
 
 
