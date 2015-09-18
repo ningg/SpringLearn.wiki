@@ -310,3 +310,7 @@ public class PrivateCarOfReflect {
 
 
 在访问private、protected成员变量和方法时必须通过setAccessible(boolean access)方法取消Java语言检查，否则将抛出IllegalAccessException。如果JVM的安全管理器设置了相应的安全机制，调用该方法将抛出SecurityException。 
+
+#参考来源
+
+* [Java反射知识-->Spring IoC](http://www.iteye.com/topic/1123081)
