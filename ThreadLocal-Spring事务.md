@@ -201,10 +201,77 @@ ThreadLocal和线程同步机制相比有什么优势呢？ThreadLocal和线程�
 
 我们知道在一般情况下，只有无状态的Bean才可以在多线程环境下共享，在Spring中，绝大部分Bean都可以声明为singleton作用域。就是因为Spring对一些Bean（如RequestContextHolder、TransactionSynchronizationManager、LocaleContextHolder等）中非线程安全的“状态性对象”采用ThreadLocal进行封装，让它们也成为线程安全的“状态性对象”，因此有状态的Bean就能够以singleton的方式在多线程中正常工作了。 
 
+> 多线程环境下，无状态Bean，线程安全，才能共享；对于有状态对象，采用ThreadLocal封装隔离状态；
+
 一般的Web应用划分为展现层、服务层和持久层三个层次，在不同的层中编写对应的逻辑，下层通过接口向上层开放功能调用。在一般情况下，从接收请求到返回响应所经过的所有程序调用都同属于一个线程，如图9-2所示。 
 
- 
+ ![](https://github.com/ningg/SpringLearn/blob/master/image/threadlocal-spring-trans.jpg)
 
 这样用户就可以根据需要，将一些非线程安全的变量以ThreadLocal存放，在同一次请求响应的调用线程中，所有对象所访问的同一ThreadLocal变量都是当前线程所绑定的。 
+
 下面的实例能够体现Spring对有状态Bean的改造思路：
 
+TopicDao：非线程安全
+
+````java
+package top.ningg.spring.threadlocal;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+
+/**
+ * Created by guoning on 15/9/20.
+ */
+public class TopicDAOUnSafe {
+    // 1. 非线程安全变量
+    private Connection connection;
+
+    public void addTopic() throws SQLException {
+        // 2. 引用非线程安全变量
+        Statement statement = connection.createStatement();
+    }
+}
+````
+
+由于①处的connection是成员变量，因为addTopic()方法是非线程安全的，必须在使用时创建一个新TopicDao实例（非singleton）。下面使用ThreadLocal对connection这个非线程安全的“状态”进行改造：
+
+````java
+package top.ningg.spring.threadlocal;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+
+/**
+ * Created by guoning on 15/9/20.
+ */
+public class TopicDAOSafe {
+
+    // 1. 使用ThreadLocal保存 Connection对象
+    private static ThreadLocal<Connection> connThreadLocal = new ThreadLocal<Connection>();
+
+    public static Connection getConnection() {
+        // 2. 如果 ThreadLocal中没有当前线程的Connection对象,则创建一个
+        if (connThreadLocal.get() == null) {
+            Connection conn = ConnectionManager.getConnection();
+            connThreadLocal.set(conn);
+        }
+        return connThreadLocal.get();
+    }
+
+    public void addTopic() throws SQLException {
+        // 3. 获取当前Thread对应的线程安全变量
+        Statement statement = getConnection().createStatement();
+    }
+
+}
+````
+
+不同的线程在使用TopicDao时，先判断connThreadLocal.get()是否为null，如果为null，则说明当前线程还没有对应的Connection对象，这时创建一个Connection对象并添加到本地线程变量中；如果不为null，则说明当前的线程已经拥有了Connection对象，直接使用就可以了。这样，就保证了不同的线程使用线程相关的Connection，而不会使用其他线程的Connection。因此，这个TopicDao就可以做到singleton共享了。 
+
+当然，这个例子本身很粗糙，将Connection的ThreadLocal直接放在Dao只能做到本Dao的多个方法共享Connection时不发生线程安全问题，但无法和其他Dao共用同一个Connection，要做到同一事务多Dao共享同一个Connection，必须在一个共同的外部类使用ThreadLocal保存Connection。但这个实例基本上说明了Spring对有状态类线程安全化的解决思路。在本章后面的内容中，我们将详细说明Spring如何通过ThreadLocal解决事务管理的问题。 
+
+#参考资料
+
+* [ThreadLocal](http://www.iteye.com/topic/1123824)
